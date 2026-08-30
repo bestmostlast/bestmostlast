@@ -3,6 +3,7 @@ import Image from "next/image";
 
 const NAV = [
   { href: "/charts", label: "Charts" },
+  { href: "/fenerbahce-samsunspor-heatmap", label: "FB v Samsun" },
 ];
 
 export default function SiteHeader({ active = "/" }) {
