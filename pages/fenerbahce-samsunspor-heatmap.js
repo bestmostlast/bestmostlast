@@ -1,8 +1,9 @@
 import Head from "next/head";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
-import { MATCH, EVENTS, buildMomentum } from "../lib/fbSamsunHeatmap";
+import PitchHeatmap from "../components/PitchHeatmap";
+import { MATCH, EVENTS, buildMomentum, pitchFrame } from "../lib/fbSamsunHeatmap";
 
 // Diverging blue<->red pair (dataviz skill default), gray at the neutral midpoint.
 const HOME_COLOR = "#3987e5"; // Fenerbahçe pressure
@@ -32,8 +33,27 @@ export default function FenerbahceSamsunHeatmap() {
   const rows = useMemo(() => buildMomentum(), []);
   const [active, setActive] = useState(null);
   const [tableView, setTableView] = useState(false);
+  const [playMinute, setPlayMinute] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    timerRef.current = setInterval(() => {
+      setPlayMinute((m) => {
+        if (m >= rows.length) {
+          setPlaying(false);
+          return rows.length;
+        }
+        return m + 1;
+      });
+    }, 220);
+    return () => clearInterval(timerRef.current);
+  }, [playing, rows.length]);
 
   const shown = active ?? rows[rows.length - 1];
+  const playRow = rows[playMinute - 1];
+  const frame = useMemo(() => pitchFrame(playRow.minute, playRow.value), [playRow]);
 
   return (
     <>
@@ -65,6 +85,42 @@ export default function FenerbahceSamsunHeatmap() {
             momentum feed for this match, so treat the shading as an approximation of
             the run of play, not measured data.
           </div>
+
+          {/* Animated on-pitch distribution */}
+          <h2 className="text-xs font-bold uppercase tracking-widest text-steel mb-3">
+            On-pitch attacking distribution
+          </h2>
+          <PitchHeatmap frame={frame} />
+          <div className="flex items-center gap-3 mt-3 mb-8">
+            <button
+              onClick={() => {
+                if (!playing && playMinute >= rows.length) setPlayMinute(1);
+                setPlaying((p) => !p);
+              }}
+              className="w-9 h-9 shrink-0 rounded-full bg-brand text-ink font-black flex items-center justify-center hover:brightness-110 transition"
+              aria-label={playing ? "Pause" : "Play"}
+            >
+              {playing ? "❚❚" : "▶"}
+            </button>
+            <input
+              type="range"
+              min={1}
+              max={rows.length}
+              value={playMinute}
+              onChange={(e) => {
+                setPlaying(false);
+                setPlayMinute(Number(e.target.value));
+              }}
+              className="flex-1 accent-brand"
+            />
+            <span className="w-16 text-right text-sm font-black tabular-nums text-silver shrink-0">
+              {playRow.minute > 90 ? `90+${playRow.minute - 90}'` : `${playRow.minute}'`}
+            </span>
+          </div>
+
+          <h2 className="text-xs font-bold uppercase tracking-widest text-steel mb-3">
+            Minute-by-minute momentum strip
+          </h2>
 
           {/* Info panel driven by hover/focus */}
           <div className="rounded-xl border border-shadow bg-gunmetal/30 px-4 py-3 mb-3 flex items-center justify-between gap-4">
